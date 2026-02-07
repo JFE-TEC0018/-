@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>弁天橋駅 修正版カウントダウン</title>
+    <style>
+        body { font-family: sans-serif; background: #111; color: #fff; text-align: center; padding: 20px; margin: 0; }
+        .station { color: #ffcc00; font-size: 1rem; margin-top: 10px; }
+        .direction { font-size: 1.5rem; font-weight: bold; border-bottom: 2px solid #ffcc00; display: inline-block; padding-bottom: 5px; margin-bottom: 10px; }
+        #day-label { font-size: 1rem; padding: 5px 15px; border-radius: 5px; margin-bottom: 15px; display: inline-block; background: #333; font-weight: bold; }
+        .main-timer { background: #222; border-radius: 15px; padding: 25px; margin-bottom: 20px; border: 1px solid #444; }
+        #timer { font-size: 6rem; font-weight: bold; font-family: monospace; color: #00ff44; line-height: 1.1; }
+        #next-0 { font-size: 1.8rem; margin-top: 10px; font-weight: bold; }
+        .sub-container { display: flex; justify-content: center; gap: 10px; }
+        .sub-box { background: #2a2a2a; padding: 12px; border-radius: 10px; width: 45%; border-left: 4px solid #ffcc00; }
+        .sub-label { font-size: 0.8rem; color: #aaa; }
+        .sub-time { font-size: 1.5rem; font-weight: bold; }
+        .holiday-mode { background: #ff5555 !important; color: #fff; }
+    </style>
+</head>
+<body>
+    <div class="station">JR 鶴見線</div>
+    <div class="direction">弁天橋駅 上り (鶴見方面)</div><br>
+    <div id="day-label">判定中...</div>
+
+    <div class="main-timer">
+        <div id="timer">00:00</div>
+        <div id="next-0">--:-- 鶴見行</div>
+    </div>
+
+    <div class="sub-container">
+        <div class="sub-box">
+            <div class="sub-label">2本後</div>
+            <div id="next-1" class="sub-time">--:--</div>
+        </div>
+        <div class="sub-box">
+            <div class="sub-label">3本後</div>
+            <div id="next-2" class="sub-time">--:--</div>
+        </div>
+    </div>
+
+    <script>
+        const weekdayTable = ["05:07","05:32","05:51","06:00","06:11","06:20","06:27","06:34","06:40","06:44","06:48","06:53","06:58","07:03","07:10","07:16","07:21","07:25","07:30","07:33","07:39","07:45","07:51","07:58","08:03","08:07","08:12","08:15","08:23","08:30","08:35","08:38","08:43","08:51","08:58","09:10","09:21","09:32","09:48","10:02","10:22","10:42","11:02","11:22","11:42","12:02","12:22","12:42","13:02","13:22","13:42","14:02","14:22","14:42","15:02","15:22","15:42","16:02","16:21","16:34","16:47","17:00","17:12","17:22","17:32","17:42","17:52","18:03","18:13","18:24","18:35","18:46","18:57","19:08","19:19","19:30","19:44","19:59","20:14","20:30","20:45","21:05","21:24","21:44","22:05","22:25","22:49","23:17","23:46"];
+        
+        // 土曜・休日用 (ご提示いただいた最新ダイヤ)
+        const holidayTable = ["05:07","05:37","06:00","06:11","06:31","06:41","06:51","07:02","07:13","07:23","07:33","07:43","07:52","08:00","08:13","08:21","08:30","08:42","08:54","09:11","09:23","09:36","09:58","10:18","10:42","11:02","11:22","11:42","12:02","12:22","12:42","13:02","13:22","13:42","14:02","14:22","14:42","15:02","15:22","15:42","16:02","16:22","16:31","16:41","16:51","17:01","17:11","17:21","17:31","17:41","17:50","18:01","18:11","18:21","18:33","18:43","18:53","19:06","19:16","19:29","19:46","20:01","20:14","20:34","20:51","21:06","21:33","22:21","23:06","23:43"];
+
+        function update() {
+            const now = new Date();
+            const day = now.getDay(); 
+            const isWeekend = (day === 0 || day === 6);
+            const timetable = isWeekend ? holidayTable : weekdayTable;
+
+            const labelEl = document.getElementById('day-label');
+            labelEl.innerText = isWeekend ? (day === 6 ? "土曜ダイヤ" : "日曜・祝日ダイヤ") : "平日ダイヤ";
+            if(isWeekend) labelEl.classList.add('holiday-mode'); else labelEl.classList.remove('holiday-mode');
+
+            // 現在の総秒数
+            const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+            // 未来の電車を抽出
+            const upcoming = [];
+            for (let timeStr of timetable) {
+                const [h, m] = timeStr.split(':').map(Number);
+                const targetTotalSec = h * 3600 + m * 60;
+                if (targetTotalSec > nowSec) {
+                    upcoming.push({str: timeStr, sec: targetTotalSec});
+                }
+            }
+
+            if (upcoming.length > 0) {
+                // 1本目 (直近)
+                const first = upcoming[0];
+                const diff = first.sec - nowSec;
+                const m = Math.floor(diff / 60);
+                const s = diff % 60;
+
+                document.getElementById('timer').innerText = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+                document.getElementById('next-0').innerText = `${first.str} 鶴見行`;
+                
+                // 2本目・3本目
+                document.getElementById('next-1').innerText = upcoming[1] ? upcoming[1].str : "--:--";
+                document.getElementById('next-2').innerText = upcoming[2] ? upcoming[2].str : "--:--";
+            } else {
+                document.getElementById('timer').innerText = "--:--";
+                document.getElementById('next-0').innerText = "運転終了";
+            }
+        }
+
+        setInterval(update, 1000);
+        update();
+    </script>
+</body>
+</html>
